@@ -1427,7 +1427,8 @@ img {
     font-size: 0.95rem;
 }
 
-.form-group input {
+.form-group input,
+.form-group select {
     border: var(--border-width) solid var(--border-color);
     border-radius: var(--border-radius-md);
     padding: 12px 16px;
@@ -1440,7 +1441,8 @@ img {
     transition: transform 0.1s, box-shadow 0.1s;
 }
 
-.form-group input:focus {
+.form-group input:focus,
+.form-group select:focus {
     transform: translate(-1px, -1px);
     box-shadow: 3px 3px 0 var(--border-color);
 }

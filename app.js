@@ -2,60 +2,60 @@
 // SHUUKIES APPLICATION LOGIC (Cotonou, Bénin - WhatsApp E-Commerce)
 // -------------------------------------------------------------
 
-// Products Database (Box of 4 packaging, prices in FCFA)
+// Products Database (Unit prices for monthly cookies + 250g mini cookies pack, prices in FCFA)
 const PRODUCTS = [
     {
-        id: "chocolat-chunks",
-        name: "Shuukies Chocolat Chunks",
-        description: "De généreux chunks de chocolat noir pour un cœur fondant irrésistible.",
-        price: 3500,
-        image: "images/cookie_chocolat_chunks.jpeg",
-        tag: "Box de 4",
+        id: "sucre-d-orge",
+        name: "Shuukies Sucre d'Orge",
+        description: "Un biscuit festif façon sucre d'orge aux couleurs de Noël, fondant et délicatement vanillé.",
+        price: 700,
+        image: "images/cookie_sucre_orge.jpg",
+        tag: "À l'unité",
         available: true
     },
     {
-        id: "cerelac-chocolat-blanc",
-        name: "Shuukies Cérélac Chocolat Blanc",
-        description: "Le goût réconfortant du Cérélac chocolat blanc associé à la douceur du chocolat blanc.",
-        price: 4000,
-        image: "images/cookie_cerelac_blanc.jpeg",
-        tag: "Box de 4",
+        id: "toffee-chocolat-chunk",
+        name: "Shuukies Toffee-Chocolat Chunk",
+        description: "Une pâte dorée au caramel toffee et de généreux chunks de chocolat noir fondant.",
+        price: 900,
+        image: "images/cookie_toffee_chocolat_chunk.jpg",
+        tag: "À l'unité",
         available: true
     },
     {
-        id: "banana-bread-cookie",
-        name: "Shuukies Banana Bread Cookie",
-        description: "Le goût authentique du banana bread réinventé en cookie, avec des morceaux de banane et de chocolat.",
-        price: 3700,
-        image: "images/cookie_banana_bread.jpeg",
-        tag: "Box de 4",
-        available: true
-    },
-    {
-        id: "double-chocolat",
-        name: "Shuukies Double Chocolat",
-        description: "Un cookie intense au cacao, avec des morceaux de chocolat noir fondants.",
-        price: 4500,
-        image: "images/cookie_double_chocolat.jpeg",
-        tag: "Box de 4",
-        available: true
-    },
-    {
-        id: "cornflakes-cookie",
-        name: "Shuukies Cornflakes Cookie",
-        description: "Des cornflakes caramélisées et du chocolat noir.",
-        price: 3700,
-        image: "images/cookie_cornflakes.jpeg",
-        tag: "Box de 4",
+        id: "gingerbread",
+        name: "Shuukies Gingerbread",
+        description: "Un cookie moelleux aux épices douces de pain d'épices, délicatement enrobé de sucre.",
+        price: 900,
+        image: "images/cookie_gingerbread.jpg",
+        tag: "À l'unité",
         available: true
     },
     {
         id: "citron",
         name: "Shuukies Citron",
-        description: "Une pâte parfumée au zeste de citron et un cœur fondant à la crème de citron acidulée.",
-        price: 3000,
-        image: "images/cookie_citron.jpeg",
-        tag: "Box de 4",
+        description: "Un cookie crinkle parfumé au zeste de citron frais, moelleux à cœur et subtilement acidulé.",
+        price: 800,
+        image: "images/cookie_citron_new.jpg",
+        tag: "À l'unité",
+        available: true
+    },
+    {
+        id: "hot-cocoa",
+        name: "Shuukies Hot Cocoa",
+        description: "Un cookie intense façon chocolat chaud, ultra cacao avec de gros morceaux de chocolat fondant.",
+        price: 1200,
+        image: "images/cookie_hot_cocoa.jpg",
+        tag: "À l'unité",
+        available: true
+    },
+    {
+        id: "mini-cookies",
+        name: "Mini Cookies (250 g)",
+        description: "Nos irrésistibles mini cookies crousti-fondants en sachet refermable de 250 g à partager.",
+        price: 2800,
+        image: "images/mini_cookies.jpg",
+        tag: "Paquet de 250 g",
         available: true
     }
 ];
@@ -103,10 +103,12 @@ function formatPrice(amount) {
     return amount.toLocaleString('fr-FR') + " FCFA";
 }
 
-// Helper to format date nicely (e.g. "Mardi 17 Juin 2026")
+// Helper to format date nicely (e.g. "Samedi 12 décembre 2026")
 function formatDate(dateString) {
+    const normalized = dateString.includes("T") ? dateString : `${dateString}T12:00:00`;
     const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-    return new Date(dateString).toLocaleDateString('fr-FR', options);
+    const formatted = new Date(normalized).toLocaleDateString('fr-FR', options);
+    return formatted.charAt(0).toUpperCase() + formatted.slice(1);
 }
 
 // -------------------------------------------------------------
@@ -118,7 +120,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderCart();
     setupEventListeners();
     setupFaqAccordion();
-    setupMinDeliveryDate();
+    setupDeliverySaturdays();
 });
 
 // Load cart state
@@ -154,18 +156,36 @@ function saveCartToLocalStorage() {
     }
 }
 
-// Restrict delivery date input to min 24h in advance
-function setupMinDeliveryDate() {
-    const deliveryDateInput = document.getElementById("delivery-date");
-    if (!deliveryDateInput) return;
-    
-    const today = new Date();
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    
-    const tomorrowStr = tomorrow.toISOString().split('T')[0];
-    deliveryDateInput.value = tomorrowStr;
-    deliveryDateInput.min = tomorrowStr;
+// Populate Saturday delivery options (Orders: Monday to Thursday 21h -> Delivery: Saturday)
+function setupDeliverySaturdays() {
+    const deliveryDateSelect = document.getElementById("delivery-date");
+    if (!deliveryDateSelect) return;
+
+    const now = new Date();
+    const day = now.getDay(); // 0 = Sun, 1 = Mon, ..., 4 = Thu, 5 = Fri, 6 = Sat
+    const hour = now.getHours();
+
+    // Orders for this week's Saturday are open Mon–Thu before 21:00
+    const isThisWeekOpen = day >= 1 && (day < 4 || (day === 4 && hour < 21));
+    let daysUntilFirstSaturday = (6 - day + 7) % 7;
+    if (!isThisWeekOpen) {
+        daysUntilFirstSaturday += 7;
+    }
+
+    deliveryDateSelect.innerHTML = "";
+    for (let i = 0; i < 3; i++) {
+        const sat = new Date(now);
+        sat.setDate(now.getDate() + daysUntilFirstSaturday + i * 7);
+        const yyyy = sat.getFullYear();
+        const mm = String(sat.getMonth() + 1).padStart(2, "0");
+        const dd = String(sat.getDate()).padStart(2, "0");
+        const isoDate = `${yyyy}-${mm}-${dd}`;
+
+        const option = document.createElement("option");
+        option.value = isoDate;
+        option.textContent = i === 0 ? `${formatDate(isoDate)} (Prochaine livraison)` : formatDate(isoDate);
+        deliveryDateSelect.appendChild(option);
+    }
 }
 
 // -------------------------------------------------------------
@@ -218,7 +238,7 @@ function renderCart() {
     // Total quantity counter
     const totalQty = cart.reduce((sum, item) => sum + item.quantity, 0);
     cartCountBadge.textContent = totalQty;
-    cartSidebarCount.textContent = `${totalQty} box`;
+    cartSidebarCount.textContent = `${totalQty} article${totalQty > 1 ? 's' : ''}`;
     
     // Animate badge pulse on change
     cartCountBadge.classList.remove("cart-pulse");
@@ -232,7 +252,7 @@ function renderCart() {
                     <svg viewBox="0 0 24 24" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 5a1 1 0 1 1-1-1 1 1 0 0 1 1 1zm-4 3a1 1 0 1 1-1-1 1 1 0 0 1 1 1zm6 1a1 1 0 1 1-1-1 1 1 0 0 1 1 1zm-5 5a1 1 0 1 1-1-1 1 1 0 0 1 1 1zm5-1a1 1 0 1 1-1-1 1 1 0 0 1 1 1z"/></svg>
                 </span>
                 <p>Votre panier est vide...</p>
-                <p>Sélectionnez de délicieuses box de 4 cookies !</p>
+                <p>Composez votre box à l'unité ou ajoutez nos mini cookies !</p>
             </div>
         `;
         cartSubtotalEl.textContent = "0 FCFA";
@@ -262,7 +282,7 @@ function renderCart() {
             <div class="cart-item-info">
                 <div>
                     <h4>${item.product.name}</h4>
-                    <span style="font-size: 0.8rem; color: #7b624b; font-weight: 600; display: block; margin-bottom: 2px;">${item.product.tag || 'Box de 4'}</span>
+                    <span style="font-size: 0.8rem; color: #7b624b; font-weight: 600; display: block; margin-bottom: 2px;">${item.product.tag || "À l'unité"}</span>
                     <span class="cart-item-price">${formatPrice(item.product.price)}</span>
                 </div>
                 <div class="cart-item-qty-row">
@@ -486,7 +506,7 @@ function setupEventListeners() {
         cart.forEach((item, index) => {
             const itemPriceSum = item.product.price * item.quantity;
             subtotal += itemPriceSum;
-            itemsListText += `${index + 1}. ${item.product.name} (${item.product.tag || 'Box de 4'}) x ${item.quantity} : ${formatPrice(itemPriceSum)}\n`;
+            itemsListText += `${index + 1}. ${item.product.name} (${item.product.tag || "À l'unité"}) x ${item.quantity} : ${formatPrice(itemPriceSum)}\n`;
         });
         
         let shipping = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
@@ -495,9 +515,9 @@ function setupEventListeners() {
         // Generate WhatsApp Message Template
         const formattedDate = formatDate(deliveryDateVal);
         const orderMessage = `Bonjour Shuukies Cotonou ! 🍪🇧🇯
-Je souhaite passer une commande pour le lendemain.
+Je souhaite passer une commande pour la livraison de samedi.
 
-Détails de ma commande :
+Détails de ma box / commande :
 -------------------------------------
 ${itemsListText}
 -------------------------------------
@@ -509,7 +529,7 @@ Informations de livraison :
 - Client : ${customerName}
 - Téléphone : ${phone}
 - Adresse : ${address}
-- Date de livraison souhaitée : ${formattedDate}
+- Samedi de livraison : ${formattedDate}
 - Mode de paiement : Espèces à la livraison / Mobile Money
 
 Merci de valider ma commande ! ❤️`;
@@ -556,16 +576,17 @@ function renderCheckoutSummary() {
     cart.forEach(item => {
         const itemEl = document.createElement("div");
         itemEl.style.display = "flex";
-        itemEl.style.justify = "space-between";
+        itemEl.style.justifyContent = "space-between";
         itemEl.style.alignItems = "center";
+        itemEl.style.gap = "16px";
         itemEl.style.padding = "8px 0";
         itemEl.style.borderBottom = "1px dashed #cbd5e1";
         itemEl.style.fontSize = "0.95rem";
         
         itemEl.innerHTML = `
-            <div style="display:flex; align-items:center; gap:8px;">
+            <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
                 <span style="font-weight: 700; color: var(--color-text);">${item.product.name}</span> 
-                <span style="font-size: 0.75rem; background: var(--color-secondary); color: var(--color-text); border: 2px solid var(--border-color); padding: 1px 6px; border-radius: 999px; font-weight: 700; box-shadow: 1px 1px 0 var(--border-color); white-space: nowrap;">${item.product.tag || 'Box de 4'}</span>
+                <span style="font-size: 0.75rem; background: var(--color-secondary); color: var(--color-text); border: 2px solid var(--border-color); padding: 1px 8px; border-radius: 999px; font-weight: 700; box-shadow: 1px 1px 0 var(--border-color); white-space: nowrap;">${item.product.tag || "À l'unité"}</span>
             </div>
             <div style="flex-shrink:0;">
                 <span style="color: #666; font-size: 0.85rem;">x ${item.quantity}</span>
@@ -581,8 +602,9 @@ function renderCheckoutSummary() {
 
     const summaryTotalEl = document.createElement("div");
     summaryTotalEl.style.display = "flex";
-    summaryTotalEl.style.justify = "space-between";
+    summaryTotalEl.style.justifyContent = "space-between";
     summaryTotalEl.style.alignItems = "center";
+    summaryTotalEl.style.gap = "16px";
     summaryTotalEl.style.paddingTop = "12px";
     summaryTotalEl.style.marginTop = "4px";
     summaryTotalEl.style.fontWeight = "700";
